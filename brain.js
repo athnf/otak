@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 
-const SCALE = { x: 0.78, y: 0.86, z: 1.18 };
-const GAP = 0.022;
+const SCALE = { x: 0.8, y: 0.84, z: 1.16 };
+const GAP = 0.032;
 
 const COLOR = {
-  frontal: 0xded4c0,
-  parietal: 0xd3c7b0,
-  temporal: 0xc8b89e,
-  occipital: 0xbcab8e,
-  cerebellum: 0xab9b80,
-  stem: 0x99886e,
+  frontal: 0xd8ccb4,
+  parietal: 0xccbea3,
+  temporal: 0xbaa98c,
+  occipital: 0xa9977a,
+  cerebellum: 0x9c8c72,
+  stem: 0x8a7a62,
   hippocampus: 0xb5765a,
 };
 
 const ANCHORS = {
-  frontal: [0.18, 0.3, 1.06],
-  parietal: [0.1, 0.92, -0.04],
-  temporal: [0.84, -0.24, 0.02],
-  occipital: [0, 0.16, -1.2],
-  cerebellum: [0, -0.68, -1.0],
-  stem: [0, -1.2, -0.04],
+  frontal: [0.2, 0.34, 1.16],
+  parietal: [0.1, 1.02, -0.04],
+  temporal: [0.94, -0.24, 0.02],
+  occipital: [0, 0.18, -1.3],
+  cerebellum: [0, -0.78, -1.06],
+  stem: [0, -1.3, -0.04],
   hippocampus: [0, -0.1, 0.14],
 };
 
@@ -73,17 +73,31 @@ function fbm(x, y, z) {
 }
 
 function surfacePoint(d) {
-  const n = fbm(d.x * 1.9, d.y * 1.9, d.z * 1.9) - 0.5;
+  const n = fbm(d.x * 2.3, d.y * 2.3, d.z * 2.3) - 0.5;
+  const detail = fbm(d.x * 4.8 + 3.1, d.y * 4.8, d.z * 4.8) - 0.5;
   const fold =
-    Math.sin(d.z * 12.5 + n * 6) * 0.5 +
-    Math.sin(d.x * 8 + d.y * 6) * 0.5;
+    Math.sin(d.z * 15 + n * 7) * 0.5 +
+    Math.sin(d.x * 11 + d.y * 8) * 0.5;
 
-  let r = 1 + n * 0.17 + fold * 0.022;
+  let r = 1 + n * 0.24 + detail * 0.06 + fold * 0.035;
+
   const bulge =
-    Math.exp(-(d.z * d.z) * 2.2) *
-    Math.max(0, 1 - Math.abs(d.y + 0.18) * 1.6) *
-    0.05;
+    Math.exp(-(d.z * d.z) * 2.4) *
+    Math.max(0, 1 - Math.abs(d.y + 0.2) * 1.5) *
+    0.09;
   r += bulge;
+
+  const lateral =
+    Math.exp(-Math.pow((d.y + 0.02) / 0.09, 2)) *
+    Math.exp(-Math.pow((d.z - 0.05) / 0.32, 2)) *
+    Math.abs(d.x) * Math.abs(d.x);
+  r -= lateral * 0.05;
+
+  const central =
+    Math.exp(-Math.pow((d.z - 0.12) / 0.055, 2)) *
+    Math.max(0, d.y) *
+    0.045;
+  r -= central;
 
   const p = new THREE.Vector3(d.x * r, d.y * r, d.z * r);
   p.x *= SCALE.x;

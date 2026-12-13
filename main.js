@@ -116,10 +116,10 @@ function start() {
   controls.autoRotate = false;
   controls.update();
 
-  scene.add(new THREE.HemisphereLight(0xfff7ea, 0x9a8f7d, 0.85));
-  const key = new THREE.DirectionalLight(0xfff3e2, 2.2);
+  scene.add(new THREE.HemisphereLight(0xfff7ea, 0x8f8371, 0.62));
+  const key = new THREE.DirectionalLight(0xfff3e2, 2.0);
   key.position.set(4, 6, 5);
-  const fill = new THREE.DirectionalLight(0xd9cbb4, 0.5);
+  const fill = new THREE.DirectionalLight(0xd9cbb4, 0.45);
   fill.position.set(-5, -2, -4);
   scene.add(key, fill);
 
@@ -136,15 +136,15 @@ function start() {
       size / 2, size / 2, size * 0.04,
       size / 2, size / 2, size * 0.5
     );
-    g.addColorStop(0, 'rgba(23,21,15,0.26)');
-    g.addColorStop(0.5, 'rgba(23,21,15,0.09)');
+    g.addColorStop(0, 'rgba(23,21,15,0.2)');
+    g.addColorStop(0.5, 'rgba(23,21,15,0.07)');
     g.addColorStop(1, 'rgba(23,21,15,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, size, size);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.4, 3.4),
+      new THREE.PlaneGeometry(3.4, 2.7),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
     );
     mesh.rotation.x = -Math.PI / 2;
@@ -202,7 +202,7 @@ function start() {
       for (const mesh of entry.meshes) {
         const color = entry.color.clone();
         if (active) color.lerp(ACCENT, 0.14);
-        else if (dim) color.lerp(BONE, state.xray ? 0.55 : 0.42);
+        else if (dim) color.lerp(BONE, state.xray ? 0.45 : 0.3);
         else if (hover) color.lerp(ACCENT, 0.07);
         mesh.material.color.copy(color);
 
@@ -210,7 +210,7 @@ function start() {
           mesh.material.transparent = state.xray;
           mesh.material.needsUpdate = true;
         }
-        mesh.material.opacity = state.xray ? (active ? 0.42 : hover ? 0.2 : 0.12) : 1;
+        mesh.material.opacity = state.xray ? (active ? 0.55 : hover ? 0.36 : 0.26) : 1;
         mesh.material.depthWrite = !state.xray;
         mesh.scale.setScalar(active ? 1.012 : 1);
       }
@@ -397,6 +397,7 @@ function start() {
   const anchorWorld = new THREE.Vector3();
   const normalWorld = new THREE.Vector3();
   const projected = new THREE.Vector3();
+  const projectedCenter = new THREE.Vector3();
   const centerWorld = new THREE.Vector3();
   const camDir = new THREE.Vector3();
 
@@ -404,10 +405,20 @@ function start() {
     brain.group.updateMatrixWorld();
     centerWorld.copy(brain.center).applyMatrix4(brain.group.matrixWorld);
     camDir.copy(camera.position).sub(centerWorld).normalize();
+    projectedCenter.copy(centerWorld).project(camera);
+
     const w = window.innerWidth;
     const h = window.innerHeight;
+    const cx = (projectedCenter.x * 0.5 + 0.5) * w;
+    const cy = (-projectedCenter.y * 0.5 + 0.5) * h;
+    const placed = [];
 
-    for (const lobe of LOBES) {
+    const active = LOBES.find((lobe) => lobe.id === state.active);
+    const ordered = active
+      ? [active, ...LOBES.filter((lobe) => lobe.id !== active.id)]
+      : LOBES;
+
+    for (const lobe of ordered) {
       const el = tagEls.get(lobe.id);
       let show = true;
       if (lobe.inner && !state.xray) show = false;
@@ -419,9 +430,31 @@ function start() {
       projected.copy(anchorWorld).project(camera);
       if (projected.z > 1) show = false;
 
+      let x = 0;
+      let y = 0;
       if (show) {
-        const x = Math.min(Math.max((projected.x * 0.5 + 0.5) * w, 16), w - 16);
-        const y = Math.min(Math.max((-projected.y * 0.5 + 0.5) * h, 16), h - 16);
+        x = (projected.x * 0.5 + 0.5) * w;
+        y = (-projected.y * 0.5 + 0.5) * h;
+
+        const dx = x - cx;
+        const dy = y - cy;
+        const len = Math.hypot(dx, dy) || 1;
+        x += (dx / len) * 24;
+        y += (dy / len) * 24;
+
+        x = Math.min(Math.max(x, 44), w - 44);
+        y = Math.min(Math.max(y, 44), h - 44);
+
+        for (const p of placed) {
+          if (Math.abs(p.x - x) < 112 && Math.abs(p.y - y) < 24) {
+            show = false;
+            break;
+          }
+        }
+      }
+
+      if (show) {
+        placed.push({ x, y });
         el.style.transform =
           'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) translate(-50%,-50%)';
         el.classList.toggle('is-flip', x > w * 0.62);
